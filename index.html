@@ -674,29 +674,28 @@ const im=a.firstChild;if(!im.src&&(k<4||k>len-3))im.src=im.dataset.src;
 if(was&&was!==slot)deal(a,was,slot)});
 box.hidden=false;
 }
-// shuffle while the mouse or finger passes over the photos, or while scrolling past them
-let lx=null,ly=0,dist=0,last=0,lastY=scrollY,scrolled=0;
+// shuffle while scrolling past the photos
+let last=0,lastY=scrollY,scrolled=0;
 function shuffle(){
 const now=Date.now();if(pics.length<2||view.open||now-last<950)return false;
 last=now;start=(start+1)%pics.length;draw();return true;
 }
-function pass(x,y){
-if(lx!==null)dist+=Math.hypot(x-lx,y-ly);
-lx=x;ly=y;
-if(dist>140&&shuffle())dist=0;
-}
-box.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pass(e.clientX,e.clientY)});
+// with a mouse: same thing, hold the front photo, drag it and let go
+let mx=null;
+const letGo=()=>{if(mx!==null){mx=null;drop()}};
+box.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button)return;mx=e.clientX;held=box.querySelector('.mid')});
+box.addEventListener('pointermove',e=>{if(mx===null||!held)return;const x=e.clientX-mx;if(Math.abs(x)<6&&!held.classList.contains('drag'))return;if(!box.hasPointerCapture(e.pointerId))box.setPointerCapture(e.pointerId);held.classList.add('drag');held.style.translate=x+'px';held.style.rotate=x/30+'deg'});
+['pointerup','pointercancel'].forEach(t=>addEventListener(t,letGo));
 // on phones: hold the front photo and drag it, let go to change
 let tx=null,ty=0,held=null;
 const drop=()=>{if(held){held.classList.remove('drag');held.style.translate=held.style.rotate='';held=null}tx=null};
 box.addEventListener('touchstart',e=>{drop();tx=e.touches[0].clientX;ty=e.touches[0].clientY;held=box.querySelector('.mid')},{passive:true});
 box.addEventListener('touchmove',e=>{if(!held)return;const x=e.touches[0].clientX-tx,y=e.touches[0].clientY-ty;if(Math.abs(x)<Math.abs(y))return;held.classList.add('drag');held.style.translate=x+'px';held.style.rotate=x/30+'deg'},{passive:true});
 ['touchend','touchcancel'].forEach(t=>box.addEventListener(t,drop));
-['pointerleave','touchend','touchcancel'].forEach(t=>box.addEventListener(t,()=>{lx=null}));
 addEventListener('scroll',()=>{
 const dy=Math.abs(scrollY-lastY);lastY=scrollY;
 const r=box.getBoundingClientRect();
-if(r.bottom<0||r.top>innerHeight||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+if(held||r.bottom<0||r.top>innerHeight||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
 scrolled+=dy;if(scrolled>260&&shuffle())scrolled=0;
 },{passive:true});
 // account photos are accounts/1.jpg up to accounts/COUNT.jpg, change COUNT when you add or remove some
@@ -1017,4 +1016,5 @@ section>h2,.subhead>h2{margin-bottom:58px!important}
 @media (max-width:600px){section,.subhead{padding-top:74px!important}section>h2,.subhead>h2{margin-bottom:36px!important}}
 </style>
 <style>@media (prefers-reduced-motion:no-preference){.fan a{transition:transform .8s cubic-bezier(.4,0,.2,1),top .8s cubic-bezier(.4,0,.2,1),opacity .8s,box-shadow .3s,translate .3s,rotate .3s}.fan a.drag{transition:none}}</style>
+<style>.fan a{cursor:grab}.fan a.drag{cursor:grabbing}</style>
 </body></html>
