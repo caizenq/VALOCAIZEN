@@ -951,4 +951,25 @@ h.style.setProperty('--below',(sh.top-b.bottom)+'px');h.style.setProperty('--l',
 set();if(window.ResizeObserver)new ResizeObserver(set).observe(h);addEventListener('load',set);addEventListener('resize',set);if(document.fonts)document.fonts.ready.then(set);})();
 </script>
 <style>nav .links a{transition:scale .2s ease,transform .25s,background-color .25s,color .25s}nav .links a:hover,nav .links a:focus-visible,nav .links a:active,nav .links a.held{scale:1.18}@media (prefers-reduced-motion:reduce){nav .links a{transition:none}}</style>
+<style>
+/* phone: smaller buttons and tighter, even spacing */
+@media (max-width:600px){
+.wrap{gap:36px!important;row-gap:36px!important}
+section,.subhead{padding-top:36px!important}
+.subhead{margin-top:28px!important}
+.wrap .btn,footer .btn{min-height:0!important;height:38px!important;box-sizing:border-box!important;padding:0 16px!important;font-size:.72rem!important;line-height:38px!important;text-align:center}
+header{padding-top:28px!important}
+header .cta .btn{width:136px!important}
+#vpOrder .vpbtns{align-items:center}
+#vpOrder .vpbtns .btn{flex:0 0 38px!important;width:200px!important;font-size:.72rem!important}
+.wrap [role="tab"]{min-height:0!important;height:36px!important;padding-top:0!important;padding-bottom:0!important;line-height:36px!important;font-size:.72rem!important}
+header .says{margin-top:20px}
+header .says li{width:200px;min-height:124px;padding:12px;margin-right:10px}
+header .says .who i{width:30px;height:30px;font-size:.85rem}
+header .says .mq{margin-bottom:12px}
+footer{padding-top:24px!important;padding-bottom:78px!important}
+.fab{width:46px!important;height:46px!important;right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important}
+.fab svg{width:23px;height:23px}
+}
+</style>
 </body></html>
