@@ -635,69 +635,84 @@ el.addEventListener('pointercancel',()=>x=null);
 el.addEventListener('click',e=>{if(done){e.preventDefault();e.stopPropagation();done=false}},true);
 el.addEventListener('dragstart',e=>e.preventDefault());
 }
-swipe(box,d=>{if(pics.length>1){dir=d;start=(start+d+pics.length)%pics.length;draw();dir=1}});
 swipe(big,d=>show(at+d,d));
 // the card follows the finger while dragging
 let gx=null;
 big.addEventListener('pointerdown',e=>{gx=e.clientX;if(big.setPointerCapture)big.setPointerCapture(e.pointerId)});
 big.addEventListener('pointermove',e=>{if(gx===null)return;const x=e.clientX-gx;big.style.translate=x+'px';big.style.rotate=x/40+'deg'});
 ['pointerup','pointercancel'].forEach(t=>big.addEventListener(t,()=>{gx=null;if(!pending)big.style.translate=big.style.rotate=''}));
-// cards travel between positions; the one changing from front to back swings out, then tucks under
-const poses={mid:['16%',0,0,3],right:['4%',7,6,2],left:['4%',-7,-6,1],under:['4%',-7,-6,0]};
-let dir=1,side=1;
-function deal(card,was,now){
-if(!card.animate||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-const pose=(p,z)=>({top:p[0],transform:'translateX('+p[1]+'%) rotate('+p[2]+'deg)',opacity:p===poses.under?0:1,zIndex:z===undefined?p[3]:z});
-const from=poses[was],to=poses[now];
-const swing=dir>0?was==='mid':now==='mid';
-const frames=[pose(from)];
-if(swing){
-const out={top:'10%',transform:'translateX('+62*side+'%) rotate('+14*side+'deg)',opacity:1};
-frames.push({...out,zIndex:from[3]===3?4:from[3],offset:.45},{...out,zIndex:to[3]===3?4:to[3],offset:.55});
-}else{
-frames.push({zIndex:from[3],offset:.49},{zIndex:to[3],offset:.5});
+// the stack works like a deck: the top card is thrown and slides to the bottom
+let side=1,held=null,sx=0,sy=0,dx=0,dy=0,grabbed=false,dragged=false,wait=0;
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function toBottom(card,v){
+const from=card.style.translate?'translate('+dx+'px,'+dy+'px) rotate('+dx/25+'deg)':'translate(0px,0px) rotate(0deg)';
+card.style.transition='none';card.style.translate=card.style.rotate='';
+if(!card.animate||calm()){card.offsetWidth;card.style.transition='';return}
+const w=card.offsetWidth,h=card.offsetHeight,len=Math.hypot(v[0],v[1])||1,ux=v[0]/len,uy=v[1]/len;
+// far enough to clear the deck before it goes underneath
+const far=Math.min(w/(Math.abs(ux)||.001),h/(Math.abs(uy)||.001))*.92;
+const top=getComputedStyle(card).top,old=box.clientHeight*.16+'px';
+const out='translate('+ux*far+'px,'+uy*far+'px) rotate('+(ux<0?-12:12)+'deg)';
+const rest=getComputedStyle(card),end=rest.transform,fade=rest.opacity;
+const a=card.animate([
+{transform:from,top:old,zIndex:5,opacity:1,easing:'cubic-bezier(.3,.6,.4,1)'},
+{transform:out,top:old,zIndex:5,opacity:1,offset:.45},
+{transform:out,top:old,zIndex:0,opacity:1,offset:.46,easing:'cubic-bezier(.5,0,.3,1)'},
+{transform:end,top:top,zIndex:0,opacity:1,offset:.9},
+{transform:end,top:top,zIndex:0,opacity:fade}],{duration:620});
+a.onfinish=a.oncancel=()=>{card.style.transition=''};
 }
-frames.push(pose(to));
-card.animate(frames,{duration:850,easing:'ease-in-out'});
-}
-function draw(){
+function draw(v){
 const len=pics.length;
-if(box.children.length)side=-side; // right, then left, then right
-if(box.children.length!==len)box.replaceChildren(...pics.map((src,i)=>{
+if(box.querySelectorAll('a').length!==len)box.replaceChildren(...pics.map((src,i)=>{
 const a=document.createElement('a'),img=new Image();
-a.href='#shop';a.onclick=e=>{e.preventDefault();show(i)};
-img.alt='Account photo '+(i+1);img.dataset.src=src;img.decoding='async';a.append(img);return a}));
-[...box.children].forEach((a,i)=>{
-const k=(i-start+len)%len,slot=['mid','right','left'][k]||'under',was=['mid','right','left','under'].find(c=>a.classList.contains(c));
-a.className=slot;a.tabIndex=slot==='under'?-1:0;
+a.href='#shop';a.onclick=e=>{e.preventDefault();if(!dragged)show(i)};
+img.alt='Account photo '+(i+1);img.dataset.src=src;img.decoding='async';img.draggable=false;a.append(img);return a}));
+box.querySelectorAll('a').forEach((a,i)=>{
+const k=(i-start+len)%len,slot=['mid','right','left'][k]||'under',thrown=a.classList.contains('mid')&&slot!=='mid';
+a.classList.remove('mid','right','left','under','drag');a.classList.add(slot);a.tabIndex=slot==='mid'?0:-1;
 const im=a.firstChild;if(!im.src&&(k<4||k>len-3))im.src=im.dataset.src;
-if(was&&was!==slot)deal(a,was,slot)});
+if(thrown&&v)toBottom(a,v)});
 box.hidden=false;
 }
-// shuffle while scrolling past the photos
+function next(v){if(pics.length<2)return;start=(start+1)%pics.length;draw(v)}
+// scrolling past the photos throws the top card, right then left
 let last=0,lastY=scrollY,scrolled=0;
-function shuffle(){
-const now=Date.now();if(pics.length<2||view.open||now-last<950)return false;
-last=now;start=(start+1)%pics.length;draw();return true;
-}
-// with a mouse: same thing, hold the front photo, drag it and let go
-let mx=null;
-const letGo=()=>{if(mx!==null){mx=null;drop()}};
-box.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button)return;mx=e.clientX;held=box.querySelector('.mid')});
-box.addEventListener('pointermove',e=>{if(mx===null||!held)return;const x=e.clientX-mx;if(Math.abs(x)<6&&!held.classList.contains('drag'))return;if(!box.hasPointerCapture(e.pointerId))box.setPointerCapture(e.pointerId);held.classList.add('drag');held.style.translate=x+'px';held.style.rotate=x/30+'deg'});
-['pointerup','pointercancel'].forEach(t=>addEventListener(t,letGo));
-// on phones: hold the front photo and drag it, let go to change
-let tx=null,ty=0,held=null;
-const drop=()=>{if(held){held.classList.remove('drag');held.style.translate=held.style.rotate='';held=null}tx=null};
-box.addEventListener('touchstart',e=>{drop();tx=e.touches[0].clientX;ty=e.touches[0].clientY;held=box.querySelector('.mid')},{passive:true});
-box.addEventListener('touchmove',e=>{if(!held)return;const x=e.touches[0].clientX-tx,y=e.touches[0].clientY-ty;if(Math.abs(x)<Math.abs(y))return;held.classList.add('drag');held.style.translate=x+'px';held.style.rotate=x/30+'deg'},{passive:true});
-['touchend','touchcancel'].forEach(t=>box.addEventListener(t,drop));
 addEventListener('scroll',()=>{
-const dy=Math.abs(scrollY-lastY);lastY=scrollY;
+const d=Math.abs(scrollY-lastY);lastY=scrollY;
 const r=box.getBoundingClientRect();
-if(held||r.bottom<0||r.top>innerHeight||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-scrolled+=dy;if(scrolled>260&&shuffle())scrolled=0;
+if(held||view.open||r.bottom<0||r.top>innerHeight||calm())return;
+scrolled+=d;const now=Date.now();
+if(scrolled>260&&now-last>800){last=now;scrolled=0;dx=dy=0;next([side,-.15]);side=-side}
 },{passive:true});
+// hold the top card and throw it any way you like
+function grab(x,y){
+const top=box.querySelector('.mid');if(!top)return;
+held=top;sx=x;sy=y;dx=dy=0;grabbed=dragged=false;
+}
+function drag(x,y){
+dx=x-sx;dy=y-sy;
+if(!dragged&&Math.hypot(dx,dy)<8)return;
+dragged=true;held.classList.add('drag');held.style.translate=dx+'px '+dy+'px';held.style.rotate=dx/25+'deg';
+}
+function release(){
+clearTimeout(wait);if(!held)return;const card=held;held=null;
+if(dragged&&Math.hypot(dx,dy)>50){last=Date.now();next([dx,dy])}
+else{card.classList.remove('drag');card.style.translate=card.style.rotate=''}
+dx=dy=0;setTimeout(()=>{dragged=false},60);
+}
+box.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!e.button){grab(e.clientX,e.clientY);grabbed=true}});
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&held)drag(e.clientX,e.clientY)});
+['pointerup','pointercancel'].forEach(t=>addEventListener(t,e=>{if(e.pointerType==='mouse')release()}));
+// on phones a quick up or down swipe still scrolls the page, holding the card picks it up
+box.addEventListener('touchstart',e=>{const t=e.touches[0];grab(t.clientX,t.clientY);clearTimeout(wait);wait=setTimeout(()=>{if(held&&!dragged)grabbed=true},160)},{passive:true});
+box.addEventListener('touchmove',e=>{
+if(!held)return;const t=e.touches[0],x=t.clientX-sx,y=t.clientY-sy;
+if(!grabbed){if(Math.hypot(x,y)<8)return;if(Math.abs(y)>Math.abs(x)){clearTimeout(wait);held=null;return}grabbed=true}
+if(e.cancelable)e.preventDefault();drag(t.clientX,t.clientY)},{passive:false});
+['touchend','touchcancel'].forEach(t=>box.addEventListener(t,release));
+box.addEventListener('contextmenu',e=>e.preventDefault());
+box.addEventListener('dragstart',e=>e.preventDefault());
 // account photos are accounts/1.jpg up to accounts/COUNT.jpg, change COUNT when you add or remove some
 const COUNT=46;
 for(let n=1;n<=COUNT;n++)pics.push('accounts/'+n+'.jpg');
@@ -1017,4 +1032,14 @@ section>h2,.subhead>h2{margin-bottom:58px!important}
 </style>
 <style>@media (prefers-reduced-motion:no-preference){.fan a{transition:transform .8s cubic-bezier(.4,0,.2,1),top .8s cubic-bezier(.4,0,.2,1),opacity .8s,box-shadow .3s,translate .3s,rotate .3s}.fan a.drag{transition:none}}</style>
 <style>.fan a{cursor:grab}.fan a.drag{cursor:grabbing}</style>
+<style>/* photo deck */
+#gallery.fan{-webkit-touch-callout:none}
+#gallery.fan a{outline:0!important;-webkit-tap-highlight-color:transparent;transition:transform .45s cubic-bezier(.3,.7,.3,1),top .45s cubic-bezier(.3,.7,.3,1),opacity .3s,translate .25s,rotate .25s,box-shadow .2s}
+#gallery.fan a.mid{z-index:3;top:16%;transform:none;cursor:grab}
+#gallery.fan a.right{z-index:2;top:4%;transform:translateX(7%) rotate(6deg);pointer-events:none}
+#gallery.fan a.left{z-index:1;top:4%;transform:translateX(-7%) rotate(-6deg);pointer-events:none}
+#gallery.fan a.under{z-index:0;top:4%;transform:translateX(-7%) rotate(-6deg);opacity:0;pointer-events:none}
+#gallery.fan a.drag{transition:none;cursor:grabbing;box-shadow:0 18px 40px rgba(38,26,25,.4)}
+@media (prefers-reduced-motion:reduce){#gallery.fan a{transition:none}}
+</style>
 </body></html>
