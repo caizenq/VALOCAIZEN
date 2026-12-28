@@ -405,6 +405,7 @@ dialog.viewer .vsave{order:1;width:100%;max-width:280px}
 <div class="calc" id="vpOrder">
 <h3 id="vpBasket"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg> Your basket <em id="vpCount">0</em></h3>
 <div id="vpCart" aria-live="polite"></div>
+<button type="button" id="vpClear" hidden>Clear basket</button>
 <label for="vpIgn">IGN#TAG<input id="vpIgn" type="text" placeholder="IGN#TAG" maxlength="22" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
 <div class="vpbtns"><button type="button" class="btn" id="vpBuy">Copy order form</button><a class="btn" href="https://m.me/ikalawa23" target="_blank" rel="noopener">Message me</a></div>
 <p id="vpMsg" role="status"></p>
@@ -470,6 +471,7 @@ function render(){
 count.textContent=qty.reduce((a,b)=>a+b,0);
 [...box.children].forEach((c,i)=>{const t=c.querySelector('i');t.textContent=qty[i]?'x'+qty[i]:'';t.hidden=!qty[i]});
 msg.textContent='';text.hidden=true;
+id('vpClear').hidden=!qty.some(Boolean);
 cart.innerHTML=items.map((it,i)=>qty[i]?'<p><span>'+it[0]+' x'+qty[i]+'</span><b>'+peso(it[1]*qty[i])+'</b><button type="button" data-i="'+i+'" aria-label="Remove one '+it[0]+'">\u2212</button></p>':'').join('')
 +(qty.some(Boolean)?'<p class="sum"><span>Total: '+sum(2)+' VP'+(qty[5]?' + Battle Pass':'')+'</span><b>'+peso(sum(1))+'</b></p>':'<p class="empty">Tap a pack to add it</p>');
 }
@@ -485,6 +487,7 @@ dot.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% 
 }
 [...box.children].forEach((c,i)=>c.onclick=()=>{if(qty[i]<20){qty[i]++;render();fly(c)}});
 cart.onclick=e=>{const b=e.target.closest('button');if(b){qty[b.dataset.i]--;render()}};
+id('vpClear').onclick=()=>{qty.fill(0);render()};
 ign.oninput=()=>{msg.textContent='';text.hidden=true};
 id('vpBuy').onclick=()=>{
 const name=ign.value.trim();
@@ -517,7 +520,7 @@ render();
 <div class="tape red" aria-label="BUY SELL TRADE"><div aria-hidden="true"><span>BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; </span><span>BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; BUY &#10022; SELL &#10022; TRADE &#10022; </span></div></div>
 <section id="plan" data-word="PLAN"><h2>Installment</h2><div class="calc"><h3>Estimate your payments</h3>
 <div class="row">
-<label for="price">Account price (₱)<input id="price" type="number" min="2000" step="100" value="3000"></label>
+<label for="price">Account price (₱)<input id="price" type="number" min="2000" step="100" value="0"></label>
 <label for="weeks">Weeks<select id="weeks"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
 <label for="mm">Competitive games<select id="mm"><option value="150">No (₱150 fee)</option><option value="300">Yes, via QR login (₱300 fee)</option></select></label>
 </div>
@@ -718,6 +721,8 @@ let plan=null;
 const copyBtn=document.createElement('button');
 copyBtn.type='button';copyBtn.className='btn';copyBtn.textContent='Copy breakdown';copyBtn.style.cssText='display:block;margin:14px auto 0';
 o.after(copyBtn);
+// select the 0 so typing replaces it
+p.addEventListener('focus',()=>p.select());p.addEventListener('mouseup',e=>e.preventDefault());
 // first payment is 7 days after the day of copying, then every 7 days
 function breakdown(today){
 let out='DOWN: '+plan.dp+' + mm '+(plan.comp?'w/':'w/o')+' comp\nBAL: '+(plan.total-plan.dp)+'\n',month=-1;
@@ -740,7 +745,8 @@ setTimeout(()=>copyBtn.textContent='Copy breakdown',1500);
 });
 function calc(){
 const v=Number(p.value),n=Number(w.value),fee=Number(m.value);
-plan=null;copyBtn.disabled=!(v>=2000);
+plan=null;copyBtn.disabled=!(v>=2000);copyBtn.style.display=v>=2000?'block':'none';
+
 if(!(v>=2000)){o.textContent='Installment starts at ₱2,000';return}
 const raw=Math.round(v*35)/100,dp=raw%50===0?raw:Math.ceil(raw/100)*100,bal=Math.ceil((v+150*n-dp)/50-1e-9)*50,units=Math.floor(bal/100),base=Math.floor(units/n),extra=units%n,weeks=Array.from({length:n},(_,i)=>(base+(i>=n-extra?1:0))*100);
 if(bal%100)weeks[n-extra-1]+=50;
@@ -972,4 +978,5 @@ footer{padding-top:24px!important;padding-bottom:78px!important}
 .fab svg{width:23px;height:23px}
 }
 </style>
+<style>#vpClear{display:block;margin:0 0 14px auto;width:auto;min-height:0;height:28px;padding:0 12px;font:700 .68rem/26px inherit;font-family:inherit;line-height:26px;letter-spacing:.06em;text-transform:uppercase;background:transparent;color:var(--red);border:1px solid var(--line);border-radius:6px;cursor:pointer;transition:background-color .2s,color .2s}#vpClear[hidden]{display:none}#vpClear:hover,#vpClear:focus-visible,#vpClear:active{background:var(--red);color:#fff}</style>
 </body></html>
