@@ -123,6 +123,15 @@ input,select{width:100%;box-sizing:border-box}
 .pick .btn{margin:0;width:100%}
 .tile{padding:14px 10px}
 }
+/* fanned photo stack */
+.fan{position:relative;height:290px;max-width:320px;margin:10px auto 18px}
+.fan a{position:absolute;left:50%;top:0;width:165px;height:260px;margin-left:-82px;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(38,26,25,.22);background:var(--fg)}
+.fan img{width:100%;height:100%;object-fit:cover;display:block;animation:fadein .5s}
+.fan .mid{z-index:2}
+.fan .left,.fan .right{top:30px;height:235px}
+.fan .left{transform:translateX(-56px) rotate(-6deg)}
+.fan .right{transform:translateX(56px) rotate(6deg)}
+@keyframes fadein{from{opacity:.3}}
 /* wider nav rhombus */
 nav a{padding:6px 24px;text-align:center}
 @media (max-width:600px){nav{justify-content:center;column-gap:0}nav a{padding:6px 17px;margin:0 -5px}}
@@ -170,6 +179,7 @@ nav a{padding:6px 24px;text-align:center}
 </ul>
 -->
 <p>Listed on my Legit Check post.</p>
+<div id="gallery" class="fan" hidden></div>
 <a class="btn" href="https://www.facebook.com/share/p/1Ckft3nE5o/" target="_blank" rel="noopener">View accounts</a>
 </div></section>
 
@@ -229,6 +239,32 @@ nav a{padding:6px 24px;text-align:center}
 <a class="btn" href="https://facebook.com/ikalawa23" target="_blank" rel="noopener">Message Me</a>
 </footer>
 </div>
+<script>
+// Photo stack: put 1.jpg, 2.jpg, 3.jpg ... in an "accounts" folder next to index.html (no skipped numbers)
+(function(){
+const box=document.getElementById('gallery'),pics=[];let start=0;
+function draw(){
+const len=pics.length,slots=len>2?['mid','right','left']:len>1?['mid','right']:['mid'];
+box.replaceChildren(...slots.map((slot,k)=>{
+const i=(start+k)%len,a=document.createElement('a'),img=new Image();
+a.className=slot;a.href=pics[i];a.target='_blank';a.rel='noopener';
+img.src=pics[i];img.alt='Account photo '+(i+1);a.append(img);return a}));
+box.hidden=false;
+}
+const types=['jpg','jpeg','png','webp','JPG','JPEG','PNG'];
+(function add(n,t){
+const src='accounts/'+n+'.'+types[t],img=new Image();
+img.onload=()=>{pics.push(src);if(n<60)add(n+1,0);else done()};
+img.onerror=()=>{if(t+1<types.length)add(n,t+1);else done()};
+img.src=src;
+})(1,0);
+function done(){
+if(!pics.length)return;draw();
+if(pics.length>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+setInterval(()=>{if(!box.matches(':hover,:focus-within')){start=(start+1)%pics.length;draw()}},3500);
+}
+})();
+</script>
 <script>
 const p=document.getElementById('price'),w=document.getElementById('weeks'),o=document.getElementById('out'),m=document.getElementById('mm');
 const f=n=>'₱'+n.toLocaleString('en-PH',{maximumFractionDigits:2});
