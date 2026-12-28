@@ -668,7 +668,7 @@ const a=document.createElement('a'),img=new Image();
 a.href='#shop';a.onclick=e=>{e.preventDefault();show(i)};
 img.alt='Account photo '+(i+1);img.dataset.src=src;img.decoding='async';a.append(img);return a}));
 [...box.children].forEach((a,i)=>{
-const k=(i-start+len)%len,slot=['mid','right','left'][k]||'under',was=a.className;
+const k=(i-start+len)%len,slot=['mid','right','left'][k]||'under',was=['mid','right','left','under'].find(c=>a.classList.contains(c));
 a.className=slot;a.tabIndex=slot==='under'?-1:0;
 const im=a.firstChild;if(!im.src&&(k<4||k>len-3))im.src=im.dataset.src;
 if(was&&was!==slot)deal(a,was,slot)});
@@ -686,7 +686,12 @@ lx=x;ly=y;
 if(dist>140&&shuffle())dist=0;
 }
 box.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pass(e.clientX,e.clientY)});
-box.addEventListener('touchmove',e=>pass(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+// on phones: hold the front photo and drag it, let go to change
+let tx=null,ty=0,held=null;
+const drop=()=>{if(held){held.classList.remove('drag');held.style.translate=held.style.rotate='';held=null}tx=null};
+box.addEventListener('touchstart',e=>{drop();tx=e.touches[0].clientX;ty=e.touches[0].clientY;held=box.querySelector('.mid')},{passive:true});
+box.addEventListener('touchmove',e=>{if(!held)return;const x=e.touches[0].clientX-tx,y=e.touches[0].clientY-ty;if(Math.abs(x)<Math.abs(y))return;held.classList.add('drag');held.style.translate=x+'px';held.style.rotate=x/30+'deg'},{passive:true});
+['touchend','touchcancel'].forEach(t=>box.addEventListener(t,drop));
 ['pointerleave','touchend','touchcancel'].forEach(t=>box.addEventListener(t,()=>{lx=null}));
 addEventListener('scroll',()=>{
 const dy=Math.abs(scrollY-lastY);lastY=scrollY;
@@ -1011,4 +1016,5 @@ section,.subhead{padding-top:144px!important}
 section>h2,.subhead>h2{margin-bottom:58px!important}
 @media (max-width:600px){section,.subhead{padding-top:74px!important}section>h2,.subhead>h2{margin-bottom:36px!important}}
 </style>
+<style>@media (prefers-reduced-motion:no-preference){.fan a{transition:transform .8s cubic-bezier(.4,0,.2,1),top .8s cubic-bezier(.4,0,.2,1),opacity .8s,box-shadow .3s,translate .3s,rotate .3s}.fan a.drag{transition:none}}</style>
 </body></html>
