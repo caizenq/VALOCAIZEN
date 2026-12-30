@@ -523,6 +523,7 @@ render();
 <label for="price">Account price (₱)<input id="price" type="number" min="2000" step="100" value="0"></label>
 <label for="weeks">Weeks<select id="weeks"><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
 <label for="mm">Competitive games<select id="mm"><option value="150">No (₱150 fee)</option><option value="300">Yes, via QR login (₱300 fee)</option></select></label>
+<label for="dptype">Down payment<select id="dptype"><option value="cash" selected>Cash (35%)</option><option value="acc">My account</option></select></label>
 </div>
 <output id="out" aria-live="polite"></output>
 </div><div class="tiles"><div class="card tile"><b>₱2,000+</b><span>Min account value</span></div><div class="card tile"><b>35%</b><span>Down payment</span></div><div class="card tile"><b>4 weeks</b><span>Weekly payment</span></div><div class="card tile"><b>₱150</b><span>Weekly interest</span></div></div>
@@ -734,7 +735,7 @@ wall.showModal();wall.tabIndex=-1;wall.focus();wall.scrollTop=0;
 })();
 </script>
 <script>
-const p=document.getElementById('price'),w=document.getElementById('weeks'),o=document.getElementById('out'),m=document.getElementById('mm');
+const p=document.getElementById('price'),w=document.getElementById('weeks'),o=document.getElementById('out'),m=document.getElementById('mm'),dt=document.getElementById('dptype');
 const f=n=>'₱'+n.toLocaleString('en-PH',{maximumFractionDigits:2});
 let plan=null;
 const copyBtn=document.createElement('button');
@@ -744,12 +745,12 @@ o.after(copyBtn);
 p.addEventListener('focus',()=>p.select());p.addEventListener('mouseup',e=>e.preventDefault());
 // first payment is 7 days after the day of copying, then every 7 days
 function breakdown(today){
-let out='DOWN: '+plan.dp+' + mm '+(plan.comp?'w/':'w/o')+' comp\nBAL: '+(plan.total-plan.dp)+'\n',month=-1;
+let out='DOWN: '+(plan.acc?'ACC':plan.dp)+' + mm '+(plan.comp?'w/':'w/o')+' comp\nBAL: '+(plan.total-plan.dp)+'\n',month=-1;
 plan.weeks.forEach((amount,i)=>{
 const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()+7*(i+1));
 if(d.getMonth()!==month){month=d.getMonth();out+='\n'+d.toLocaleString('en-US',{month:'short'}).toUpperCase()+' \n'}
 out+=d.getDate()+': '+amount+'\n'});
-return out+'\nTOTAL: ₱'+plan.total+' + '+(plan.comp?300:150)+' mm fee';
+return out+'\nTOTAL: '+(plan.acc?'ACC + ':'')+'₱'+plan.total+' + '+(plan.comp?300:150)+' mm fee';
 }
 function oldCopy(text){
 const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();
@@ -763,16 +764,19 @@ copyBtn.textContent=ok?'Copied':'Copy failed';
 setTimeout(()=>copyBtn.textContent='Copy breakdown',1500);
 });
 function calc(){
-const v=Number(p.value),n=Number(w.value),fee=Number(m.value);
-plan=null;copyBtn.disabled=!(v>=2000);copyBtn.style.display=v>=2000?'block':'none';
+const v=Number(p.value),n=Number(w.value),fee=Number(m.value),acc=dt.value==='acc';
+// with an account as down payment, the amount typed is the cash added on top of it
+p.parentNode.firstChild.textContent=acc?'Added cash (₱)':'Account price (₱)';
+const ok=acc?v>=100:v>=2000;
+plan=null;copyBtn.disabled=!ok;copyBtn.style.display=ok?'block':'none';
 
-if(!(v>=2000)){o.textContent='Installment starts at ₱2,000';return}
-const raw=Math.round(v*35)/100,dp=raw%50===0?raw:Math.ceil(raw/100)*100,bal=Math.ceil((v+150*n-dp)/50-1e-9)*50,units=Math.floor(bal/100),base=Math.floor(units/n),extra=units%n,weeks=Array.from({length:n},(_,i)=>(base+(i>=n-extra?1:0))*100);
+if(!ok){o.textContent=acc?'Added cash starts at ₱100':'Installment starts at ₱2,000';return}
+const raw=Math.round(v*35)/100,dp=acc?0:raw%50===0?raw:Math.ceil(raw/100)*100,bal=Math.ceil((v+150*n-dp)/50-1e-9)*50,units=Math.floor(bal/100),base=Math.floor(units/n),extra=units%n,weeks=Array.from({length:n},(_,i)=>(base+(i>=n-extra?1:0))*100);
 if(bal%100)weeks[n-extra-1]+=50;
-plan={dp,weeks,total:dp+bal,comp:fee===300};
-o.innerHTML='<p>Down payment + Midman fee <b>'+f(dp+fee)+'</b></p>'+weeks.map((x,i)=>'<p>Week '+(i+1)+' <b>'+f(x)+'</b></p>').join('')+'<p>Total <b>'+f(dp+bal)+' <span class="mmfee">+ '+f(fee)+' mm</span></b></p><small>This breakdown is the final quote and is non-negotiable</small>';
+plan={dp,acc,weeks,total:dp+bal,comp:fee===300};
+o.innerHTML='<p>Down payment + Midman fee <b>'+(acc?'Your account + '+f(fee):f(dp+fee))+'</b></p>'+weeks.map((x,i)=>'<p>Week '+(i+1)+' <b>'+f(x)+'</b></p>').join('')+'<p>Total <b>'+(acc?'Your account + ':'')+f(dp+bal)+' <span class="mmfee">+ '+f(fee)+' mm</span></b></p><small>This breakdown is the final quote and is non-negotiable</small>';
 }
-p.addEventListener('input',calc);w.addEventListener('change',calc);m.addEventListener('change',calc);calc();
+p.addEventListener('input',calc);w.addEventListener('change',calc);m.addEventListener('change',calc);dt.addEventListener('change',calc);calc();
 document.querySelectorAll('.stack').forEach(st=>{
 const ds=[...st.querySelectorAll('details')],bar=document.createElement('div');bar.className='pick';
 const bs=ds.map((d,i)=>{const b=document.createElement('button'),t=d.querySelector('summary');b.type='button';b.className='btn';b.textContent=t.textContent;t.className='gone';t.tabIndex=-1;
